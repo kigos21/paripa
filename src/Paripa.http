@@ -1,0 +1,6 @@
+@Paripa_HostAddress = http://localhost:5047
+
+GET {{Paripa_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
