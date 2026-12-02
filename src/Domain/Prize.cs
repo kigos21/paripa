@@ -6,9 +6,9 @@ class Prize
 
   public int RaffleId { get; set; }
 
-  public required Raffle Raffle { get; set; }
+  public Raffle Raffle { get; set; } = null!;
 
-  public required string Name { get; set; }
+  public string Name { get; set; } = null!;
 
   public double Quantity { get; set; }
 

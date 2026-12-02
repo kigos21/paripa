@@ -6,11 +6,11 @@ class Winner
 
   public int ParticipantId { get; set; }
 
-  public required Participant Participant { get; set; }
+  public Participant Participant { get; set; } = null!;
 
   public int PrizeId { get; set; }
 
-  public required Prize Prize { get; set; }
+  public Prize Prize { get; set; } = null!;
 
   public DateTime DrawnAt { get; set; }
 }

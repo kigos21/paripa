@@ -6,11 +6,13 @@ class Raffle
 {
   public int Id { get; set; }
 
-  public required string Name { get; set; }
+  public int UserId { get; set; }
+
+  public string Name { get; set; } = null!;
 
   public int? SlotsCount { get; set; }
 
-  public DateTime DrawDate { get; set; }
+  public DateTime? DrawDate { get; set; }
 
   public string? About { get; set; }
 
@@ -25,6 +27,8 @@ class Raffle
   public DateTime? DoneAt { get; set; }
 
   public DateTime? CancelledAt { get; set; }
+
+  public User User { get; set; } = null!;
 
   public ICollection<Slot> Slots { get; } = [];
 }

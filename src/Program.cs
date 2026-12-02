@@ -1,11 +1,14 @@
 using System.Security.Claims;
 using System.Text.Json.Serialization;
+using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Paripa.Features.Raffles;
 using Paripa.Infra;
 using Paripa.Shared.Enums;
+using Paripa.Shared.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +20,13 @@ builder.Services.AddOpenApi();
 // Request validation and API errors
 builder.Services.AddValidation();
 builder.Services.AddProblemDetails();
+builder.Services.AddValidatorsFromAssemblyContaining<Program>(includeInternalTypes: true);
+
+// Register request handlers
+builder.Services.AddScoped<CreateRaffle.Handler>();
+
+// Register shared services
+builder.Services.AddScoped<UserService>();
 
 // Health
 builder.Services.AddHealthChecks();
@@ -24,32 +34,28 @@ builder.Services.AddHealthChecks();
 // Serializer options
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
+  options.SerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
   options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
 });
 
-var connectionString =
-  builder.Configuration.GetConnectionString("DefaultConnection")
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
   ?? throw new InvalidOperationException("Connection string" + "'DefaultConnection' not found.");
 
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
   options
-    .UseNpgsql(
-      connectionString,
-      options =>
-      {
-        options.MigrationsHistoryTable("__EFMigrationsHistory", AppDbContext.Schema);
+    .UseNpgsql(connectionString, options =>
+    {
+      options.MigrationsHistoryTable("__EFMigrationsHistory", AppDbContext.Schema);
 
-        // Enums
-        options.MapEnum<RaffleState>(schemaName: AppDbContext.Schema);
-      }
-    )
+      // Enums
+      options.MapEnum<RaffleState>(schemaName: AppDbContext.Schema);
+    })
     .UseSnakeCaseNamingConvention();
 });
 
 // Authentication
-var supabaseUrl =
-  builder.Configuration["Supabase:Url"]
+var supabaseUrl = builder.Configuration["Supabase:Url"]
   ?? throw new InvalidOperationException("Supabase URL is missing.");
 
 var issuer = $"{supabaseUrl.TrimEnd('/')}/auth/v1";
@@ -85,7 +91,7 @@ var app = builder.Build();
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-  app.MapOpenApi();
+  app.MapOpenApi().AllowAnonymous();
 }
 
 app.UseHttpsRedirection();
@@ -96,13 +102,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 // Map endpoints
-app.MapGet(
-  "api/me",
-  (ClaimsPrincipal user) =>
-  {
-    return TypedResults.Ok(new { user });
-  }
-);
+CreateRaffle.MapEndpoint(app);
 
 app.MapHealthChecks("api/health").AllowAnonymous();
 

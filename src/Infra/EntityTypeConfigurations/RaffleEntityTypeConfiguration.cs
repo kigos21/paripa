@@ -17,7 +17,7 @@ class RaffleEntityTypeConfiguration : IEntityTypeConfiguration<Raffle>
     b.Property(r => r.State).HasDefaultValue(RaffleState.Draft);
 
     b.Property(r => r.Name).HasMaxLength(100);
-    b.Property(r => r.About).HasMaxLength(2000);
-    b.Property(r => r.Policies).HasMaxLength(2000);
+    b.Property(r => r.About).HasMaxLength(10000);
+    b.Property(r => r.Policies).HasMaxLength(10000);
   }
 }

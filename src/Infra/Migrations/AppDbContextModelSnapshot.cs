@@ -113,8 +113,8 @@ namespace Paripa.Infra.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("About")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)")
                         .HasColumnName("about");
 
                     b.Property<DateTime?>("CancelledAt")
@@ -129,7 +129,7 @@ namespace Paripa.Infra.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("done_at");
 
-                    b.Property<DateTime>("DrawDate")
+                    b.Property<DateTime?>("DrawDate")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("draw_date");
 
@@ -140,8 +140,8 @@ namespace Paripa.Infra.Migrations
                         .HasColumnName("name");
 
                     b.Property<string>("Policies")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)")
                         .HasColumnName("policies");
 
                     b.Property<DateTime?>("PublishedAt")
@@ -158,8 +158,15 @@ namespace Paripa.Infra.Migrations
                         .HasDefaultValue(RaffleState.Draft)
                         .HasColumnName("state");
 
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
                     b.HasKey("Id")
                         .HasName("pk_raffles");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_raffles_user_id");
 
                     b.ToTable("raffles", "paripa", t =>
                         {
@@ -214,8 +221,9 @@ namespace Paripa.Infra.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("address");
 
-                    b.Property<int>("AuthUserId")
-                        .HasColumnType("integer")
+                    b.Property<string>("AuthUserId")
+                        .IsRequired()
+                        .HasColumnType("text")
                         .HasColumnName("auth_user_id");
 
                     b.Property<string>("FirstName")
@@ -230,6 +238,10 @@ namespace Paripa.Infra.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_users");
+
+                    b.HasIndex("AuthUserId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_users_auth_user_id3");
 
                     b.ToTable("users", "paripa");
                 });
@@ -295,6 +307,18 @@ namespace Paripa.Infra.Migrations
                         .HasConstraintName("fk_prizes_raffles_raffle_id");
 
                     b.Navigation("Raffle");
+                });
+
+            modelBuilder.Entity("Paripa.Domain.Raffle", b =>
+                {
+                    b.HasOne("Paripa.Domain.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_raffles_users_user_id");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Paripa.Domain.Slot", b =>

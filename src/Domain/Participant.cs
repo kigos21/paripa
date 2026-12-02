@@ -6,9 +6,9 @@ class Participant
 
   public int UserId { get; set; }
 
-  public required User User { get; set; }
+  public User User { get; set; } = null!;
 
-  public required string TicketSerialNumber { get; set; }
+  public string TicketSerialNumber { get; set; } = null!;
 
   public DateTime JoinedAt { get; set; }
 
