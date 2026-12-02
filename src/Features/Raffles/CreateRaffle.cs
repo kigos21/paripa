@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using FluentValidation;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
 using Paripa.Domain;
 using Paripa.Infra;
@@ -69,11 +70,23 @@ static class CreateRaffle
         Name = request.Name,
         SlotsCount = request.SlotsCount,
         DrawDate = request.DrawDate,
+        CreatedAt = DateTime.UtcNow,
         About = request.About,
         Policies = request.Policies,
         State = RaffleState.Draft,
       };
 
+      var newPrizes = request
+        .NewPrizes.Select(p => new Prize
+        {
+          Name = p.ItemName,
+          Quantity = p.Quantity,
+          Tier = p.Tier,
+          Raffle = raffle,
+        })
+        .ToList();
+
+      await dbContext.Prizes.AddRangeAsync(newPrizes, ct);
       await dbContext.Raffles.AddAsync(raffle, ct);
       await dbContext.SaveChangesAsync(ct);
 

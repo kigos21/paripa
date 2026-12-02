@@ -24,6 +24,7 @@ builder.Services.AddValidatorsFromAssemblyContaining<Program>(includeInternalTyp
 
 // Register request handlers
 builder.Services.AddScoped<CreateRaffle.Handler>();
+builder.Services.AddScoped<GetCreatedRaffles.Handler>();
 
 // Register shared services
 builder.Services.AddScoped<UserService>();
@@ -103,6 +104,7 @@ app.UseAuthorization();
 
 // Map endpoints
 CreateRaffle.MapEndpoint(app);
+GetCreatedRaffles.MapEndpoint(app);
 
 app.MapHealthChecks("api/health").AllowAnonymous();
 

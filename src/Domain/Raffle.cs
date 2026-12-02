@@ -20,6 +20,8 @@ class Raffle
 
   public RaffleState State { get; set; } = RaffleState.Draft;
 
+  public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
   public DateTime? PublishedAt { get; set; }
 
   public DateTime? ClosedAt { get; set; }
@@ -29,6 +31,8 @@ class Raffle
   public DateTime? CancelledAt { get; set; }
 
   public User User { get; set; } = null!;
+
+  public ICollection<Prize> Prizes { get; } = [];
 
   public ICollection<Slot> Slots { get; } = [];
 }
