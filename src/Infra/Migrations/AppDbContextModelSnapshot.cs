@@ -195,7 +195,7 @@ namespace Paripa.Infra.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("raffle_id");
 
-                    b.Property<int>("SlotNumber")
+                    b.Property<int?>("SlotNumber")
                         .HasColumnType("integer")
                         .HasColumnName("slot_number");
 
@@ -205,8 +205,9 @@ namespace Paripa.Infra.Migrations
                     b.HasIndex("ParticipantId")
                         .HasDatabaseName("ix_slots_participant_id");
 
-                    b.HasIndex("RaffleId")
-                        .HasDatabaseName("ix_slots_raffle_id");
+                    b.HasIndex("RaffleId", "SlotNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_slots_raffle_id_slot_number");
 
                     b.ToTable("slots", "paripa");
                 });
@@ -304,7 +305,7 @@ namespace Paripa.Infra.Migrations
                         .HasConstraintName("fk_prizes_participants_participant_id");
 
                     b.HasOne("Paripa.Domain.Raffle", "Raffle")
-                        .WithMany()
+                        .WithMany("Prizes")
                         .HasForeignKey("RaffleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
@@ -381,6 +382,8 @@ namespace Paripa.Infra.Migrations
 
             modelBuilder.Entity("Paripa.Domain.Raffle", b =>
                 {
+                    b.Navigation("Prizes");
+
                     b.Navigation("Slots");
                 });
 #pragma warning restore 612, 618

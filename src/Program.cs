@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Paripa.Features.Participants;
 using Paripa.Features.Raffles;
 using Paripa.Infra;
 using Paripa.Shared.Enums;
@@ -25,6 +26,10 @@ builder.Services.AddValidatorsFromAssemblyContaining<Program>(includeInternalTyp
 // Register request handlers
 builder.Services.AddScoped<CreateRaffle.Handler>();
 builder.Services.AddScoped<GetCreatedRaffles.Handler>();
+builder.Services.AddScoped<JoinRaffle.Handler>();
+builder.Services.AddScoped<GetRaffleParticipants.Handler>();
+builder.Services.AddScoped<UpdateRaffle.Handler>();
+builder.Services.AddScoped<CancelRaffle.Handler>();
 
 // Register shared services
 builder.Services.AddScoped<UserService>();
@@ -105,6 +110,10 @@ app.UseAuthorization();
 // Map endpoints
 CreateRaffle.MapEndpoint(app);
 GetCreatedRaffles.MapEndpoint(app);
+JoinRaffle.MapEndpoint(app);
+GetRaffleParticipants.MapEndpoint(app);
+UpdateRaffle.MapEndpoint(app);
+CancelRaffle.MapEndpoint(app);
 
 app.MapHealthChecks("api/health").AllowAnonymous();
 

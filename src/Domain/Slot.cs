@@ -12,5 +12,5 @@ class Slot
 
   public Participant? Participant { get; set; }
 
-  public int SlotNumber { get; set; }
+  public int? SlotNumber { get; set; }
 }
