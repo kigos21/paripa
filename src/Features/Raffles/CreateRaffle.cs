@@ -11,7 +11,7 @@ namespace Paripa.Features.Raffles;
 
 static class CreateRaffle
 {
-  public sealed record NewPrize(string ItemName, double Quantity, int Tier);
+  public sealed record NewPrize(string ItemName, int Quantity, int Tier);
 
   public sealed record Request(
     string Name,
@@ -38,10 +38,7 @@ static class CreateRaffle
         {
           prize.RuleFor(x => x.ItemName).NotEmpty().MaximumLength(50);
 
-          prize
-            .RuleFor(x => x.Quantity)
-            .Must(quantity => double.IsFinite(quantity) && quantity > 0)
-            .WithMessage("Quantity must be a finite number greater than zero.");
+          prize.RuleFor(x => x.Quantity).GreaterThan(0);
 
           prize.RuleFor(x => x.Tier).GreaterThan(0);
         });

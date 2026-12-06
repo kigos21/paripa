@@ -75,9 +75,9 @@ namespace Paripa.Infra.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("participant_id");
 
-                    b.Property<double>("Quantity")
+                    b.Property<int>("Quantity")
                         .HasPrecision(10, 2)
-                        .HasColumnType("double precision")
+                        .HasColumnType("integer")
                         .HasColumnName("quantity");
 
                     b.Property<int>("RaffleId")
@@ -279,7 +279,6 @@ namespace Paripa.Infra.Migrations
                         .HasDatabaseName("ix_winners_participant_id");
 
                     b.HasIndex("PrizeId")
-                        .IsUnique()
                         .HasDatabaseName("ix_winners_prize_id");
 
                     b.ToTable("winners", "paripa");
@@ -355,8 +354,8 @@ namespace Paripa.Infra.Migrations
                         .HasConstraintName("fk_winners_participants_participant_id");
 
                     b.HasOne("Paripa.Domain.Prize", "Prize")
-                        .WithOne("Winner")
-                        .HasForeignKey("Paripa.Domain.Winner", "PrizeId")
+                        .WithMany("Winners")
+                        .HasForeignKey("PrizeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_winners_prizes_prize_id");
@@ -377,7 +376,7 @@ namespace Paripa.Infra.Migrations
 
             modelBuilder.Entity("Paripa.Domain.Prize", b =>
                 {
-                    b.Navigation("Winner");
+                    b.Navigation("Winners");
                 });
 
             modelBuilder.Entity("Paripa.Domain.Raffle", b =>

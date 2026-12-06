@@ -58,6 +58,20 @@ static class JoinRaffle
       {
         var user = await userService.GetOrCreateAsync(authUserId, ct);
 
+        // Serialize concurrent join requests from this user.
+        await dbContext
+          .Users.FromSqlInterpolated($"SELECT * FROM paripa.users WHERE id = {user.Id} FOR UPDATE")
+          .AsNoTracking()
+          .SingleAsync(ct);
+
+        var alreadyJoined = await dbContext.Slots.AnyAsync(
+          s => s.RaffleId == raffle.Id && s.Participant != null && s.Participant.UserId == user.Id,
+          ct
+        );
+
+        if (alreadyJoined)
+          return Results.Conflict("You have already joined this raffle.");
+
         var ticketSerial = SerialGenerator.GenerateUniqueSerial();
 
         var newParticipant = new Participant

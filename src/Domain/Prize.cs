@@ -10,9 +10,9 @@ class Prize
 
   public string Name { get; set; } = null!;
 
-  public double Quantity { get; set; }
+  public int Quantity { get; set; }
 
   public int Tier { get; set; }
 
-  public Winner? Winner { get; set; }
+  public ICollection<Winner> Winners { get; } = [];
 }

@@ -32,7 +32,8 @@ static class GetRaffleParticipants
       var participants = await dbContext
         .Slots.AsNoTracking()
         .Where(s => s.RaffleId == raffleId && s.Participant != null)
-        .Include(s => s.Participant)
+        .Select(s => s.Participant)
+        // .Distinct()
         .ToListAsync(ct);
 
       return Results.Ok(participants);
@@ -41,7 +42,7 @@ static class GetRaffleParticipants
 
   public static void MapEndpoint(IEndpointRouteBuilder app)
   {
-    app.MapPost(
+    app.MapGet(
       "/api/raffles/{id:int}/participants",
       async (
         int id,
