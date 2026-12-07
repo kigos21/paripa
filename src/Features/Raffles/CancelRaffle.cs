@@ -21,6 +21,8 @@ static class CancelRaffle
     )
     {
       raffle.State = RaffleState.Cancelled;
+      raffle.CancelledAt = DateTime.UtcNow;
+
       await dbContext.SaveChangesAsync(ct);
 
       return Results.NoContent();

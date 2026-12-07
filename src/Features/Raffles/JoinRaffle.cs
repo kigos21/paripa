@@ -54,6 +54,12 @@ static class JoinRaffle
       }
 
       await using var transaction = await dbContext.Database.BeginTransactionAsync(ct);
+
+      if (raffle.State != RaffleState.Open)
+      {
+        return Results.BadRequest();
+      }
+
       try
       {
         var user = await userService.GetOrCreateAsync(authUserId, ct);
@@ -130,11 +136,6 @@ static class JoinRaffle
         if (raffle == null)
         {
           return Results.NotFound();
-        }
-
-        if (raffle.State != RaffleState.Open)
-        {
-          return Results.BadRequest();
         }
 
         var validationResult = await validator.ValidateAsync(request, ct);
