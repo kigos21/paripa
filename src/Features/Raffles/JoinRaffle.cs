@@ -1,9 +1,11 @@
 using System.Security.Claims;
+using System.Net.Mail;
 using FluentValidation;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Paripa.Domain;
 using Paripa.Infra;
 using Paripa.Shared.Enums;
@@ -31,35 +33,21 @@ static class JoinRaffle
     public async Task<IResult> HandleAsync(
       Request request,
       string authUserId,
+      string email,
       Raffle raffle,
       CancellationToken ct
     )
     {
-      // If there is limited slots, check if request.SlotNumber is not null, and is a valid
-      // slot number within the limit
-      if (raffle.SlotsCount is int limit)
+      if (email.Length > 320 || !MailAddress.TryCreate(email, out var address)
+          || address.Address != email)
       {
-        if (request.SlotNumber is not int slotNumber || slotNumber < 1 || slotNumber > limit)
+        return Results.ValidationProblem(new Dictionary<string, string[]>
         {
-          return Results.ValidationProblem(
-            new Dictionary<string, string[]>
-            {
-              [nameof(Request.SlotNumber)] =
-              [
-                $"Slot number is required and must be between 1 and {limit}.",
-              ],
-            }
-          );
-        }
+          ["email"] = ["An email address is required to join this raffle."],
+        });
       }
 
       await using var transaction = await dbContext.Database.BeginTransactionAsync(ct);
-
-      if (raffle.State != RaffleState.Open)
-      {
-        return Results.BadRequest();
-      }
-
       try
       {
         var user = await userService.GetOrCreateAsync(authUserId, ct);
@@ -70,8 +58,30 @@ static class JoinRaffle
           .AsNoTracking()
           .SingleAsync(ct);
 
+        // Recheck current state and snapshot the raffle name under the same lock as drawing.
+        var currentRaffle = await dbContext.Raffles
+          .FromSqlInterpolated($"SELECT * FROM paripa.raffles WHERE id = {raffle.Id} FOR UPDATE")
+          .AsNoTracking()
+          .SingleOrDefaultAsync(ct);
+
+        if (currentRaffle is null)
+          return Results.NotFound();
+
+        if (currentRaffle.State != RaffleState.Open)
+          return Results.Conflict("This raffle is not open for entries.");
+
+        if (currentRaffle.SlotsCount is int limit
+            && (request.SlotNumber is not int slotNumber || slotNumber < 1 || slotNumber > limit))
+        {
+          return Results.ValidationProblem(new Dictionary<string, string[]>
+          {
+            [nameof(Request.SlotNumber)] =
+              [$"Slot number is required and must be between 1 and {limit}."],
+          });
+        }
+
         var alreadyJoined = await dbContext.Slots.AnyAsync(
-          s => s.RaffleId == raffle.Id && s.Participant != null && s.Participant.UserId == user.Id,
+          s => s.RaffleId == currentRaffle.Id && s.Participant != null && s.Participant.UserId == user.Id,
           ct
         );
 
@@ -92,15 +102,32 @@ static class JoinRaffle
         var newSlot = new Slot
         {
           Participant = newParticipant,
-          RaffleId = raffle.Id,
+          RaffleId = currentRaffle.Id,
           SlotNumber = request.SlotNumber,
         };
 
         await dbContext.Slots.AddAsync(newSlot, ct);
 
+        // The entry and notification are committed together. No email is sent in this request.
+        dbContext.EmailOutboxMessages.Add(new EmailOutboxMessage
+        {
+          Participant = newParticipant,
+          Recipient = email,
+          Subject = "Your raffle entry is confirmed",
+          Body = $"You have successfully joined {currentRaffle.Name}.\n"
+            + $"Ticket: {ticketSerial}\n"
+            + (request.SlotNumber is int number ? $"Slot: {number}\n" : ""),
+        });
+
         await dbContext.SaveChangesAsync(ct);
 
         await transaction.CommitAsync(ct);
+      }
+      catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+        { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_slots_raffle_id_slot_number" })
+      {
+        await transaction.RollbackAsync(ct);
+        return Results.Conflict("This slot is already occupied.");
       }
       catch
       {
@@ -144,7 +171,9 @@ static class JoinRaffle
           return Results.ValidationProblem(validationResult.ToDictionary());
         }
 
-        return await handler.HandleAsync(request, authUserId, raffle, ct);
+        // Read the recipient from the validated token, never from the request body.
+        var email = user.FindFirstValue(ClaimTypes.Email) ?? user.FindFirstValue("email") ?? "";
+        return await handler.HandleAsync(request, authUserId, email, raffle, ct);
       }
     );
   }

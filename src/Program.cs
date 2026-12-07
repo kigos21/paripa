@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
 using FluentValidation;
@@ -10,6 +11,7 @@ using Paripa.Features.Prizes;
 using Paripa.Features.Raffles;
 using Paripa.Features.Winners;
 using Paripa.Infra;
+using Paripa.Shared.Email;
 using Paripa.Shared.Enums;
 using Paripa.Shared.Services;
 
@@ -41,6 +43,35 @@ builder.Services.AddScoped<GetJoinedRaffles.Handler>();
 
 // Register shared services
 builder.Services.AddScoped<UserService>();
+
+// Email delivery is opt-in; joins always persist their notification in the outbox.
+builder
+  .Services.AddOptions<EmailOutboxOptions>()
+  .Bind(builder.Configuration.GetSection(EmailOutboxOptions.SectionName))
+  .Validate(
+    o => o.PollIntervalSeconds > 0 && o.MaxAttempts is > 0 and <= 20 && o.RetryDelaySeconds > 0,
+    "Outbox polling, retry delay, and attempt limits must be positive."
+  )
+  .Validate(
+    o =>
+      !o.Enabled
+      || (
+        !string.IsNullOrWhiteSpace(o.ApiKey)
+        && MailAddress.TryCreate(o.From, out _)
+        && Uri.TryCreate(o.ApiUrl, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttps || (uri.IsLoopback && uri.Scheme == Uri.UriSchemeHttp))
+      ),
+    "Enabled email delivery requires ApiKey, a valid From address, and an HTTPS API URL (or localhost)."
+  )
+  .ValidateOnStart();
+
+builder.Services.AddHttpClient<IEmailSender, ResendEmailSender>(client =>
+  client.Timeout = TimeSpan.FromSeconds(10)
+);
+
+builder.Services.AddScoped<EmailOutboxProcessor>();
+
+builder.Services.AddHostedService<EmailOutboxWorker>();
 
 // Health
 builder.Services.AddHealthChecks();

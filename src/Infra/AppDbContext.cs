@@ -15,6 +15,8 @@ class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
   public DbSet<User> Users => Set<User>();
   public DbSet<Winner> Winners => Set<Winner>();
 
+  public DbSet<EmailOutboxMessage> EmailOutboxMessages => Set<EmailOutboxMessage>();
+
   protected override void OnModelCreating(ModelBuilder modelBuilder)
   {
     modelBuilder.HasDefaultSchema(Schema);
@@ -26,5 +28,6 @@ class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
     new SlotEntityTypeConfiguration().Configure(modelBuilder.Entity<Slot>());
     new UserEntityTypeConfiguration().Configure(modelBuilder.Entity<User>());
     new WinnerEntityTypeConfiguration().Configure(modelBuilder.Entity<Winner>());
+    new EmailOutboxMessageEntityTypeConfiguration().Configure(modelBuilder.Entity<EmailOutboxMessage>());
   }
 }
