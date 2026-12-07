@@ -16,5 +16,5 @@ class Participant
 
   public ICollection<Slot> Slots { get; } = [];
 
-  public ICollection<Winner> Winners { get; } = [];
+  public Winner? Winner { get; set; }
 }

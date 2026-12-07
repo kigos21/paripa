@@ -276,6 +276,7 @@ namespace Paripa.Infra.Migrations
                         .HasName("pk_winners");
 
                     b.HasIndex("ParticipantId")
+                        .IsUnique()
                         .HasDatabaseName("ix_winners_participant_id");
 
                     b.HasIndex("PrizeId")
@@ -347,8 +348,8 @@ namespace Paripa.Infra.Migrations
             modelBuilder.Entity("Paripa.Domain.Winner", b =>
                 {
                     b.HasOne("Paripa.Domain.Participant", "Participant")
-                        .WithMany("Winners")
-                        .HasForeignKey("ParticipantId")
+                        .WithOne("Winner")
+                        .HasForeignKey("Paripa.Domain.Winner", "ParticipantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_winners_participants_participant_id");
@@ -371,7 +372,7 @@ namespace Paripa.Infra.Migrations
 
                     b.Navigation("Slots");
 
-                    b.Navigation("Winners");
+                    b.Navigation("Winner");
                 });
 
             modelBuilder.Entity("Paripa.Domain.Prize", b =>

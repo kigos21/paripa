@@ -36,6 +36,8 @@ static class DrawAward
       await using var transaction = await dbContext.Database.BeginTransactionAsync(ct);
 
       // All draws for this raffle must acquire this lock first.
+      // This prevents awarding the last award to two or more people on concurrent requests
+      // and prevents the same user from winning twice.
       var currentRaffle = await dbContext
         .Raffles.FromSqlInterpolated(
           $"SELECT * FROM paripa.raffles WHERE id = {raffle.Id} FOR UPDATE"

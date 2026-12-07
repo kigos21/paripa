@@ -8,6 +8,7 @@ using Microsoft.IdentityModel.Tokens;
 using Paripa.Features.Participants;
 using Paripa.Features.Prizes;
 using Paripa.Features.Raffles;
+using Paripa.Features.Winners;
 using Paripa.Infra;
 using Paripa.Shared.Enums;
 using Paripa.Shared.Services;
@@ -33,6 +34,9 @@ builder.Services.AddScoped<UpdateRaffle.Handler>();
 builder.Services.AddScoped<CancelRaffle.Handler>();
 builder.Services.AddScoped<DrawAward.Handler>();
 builder.Services.AddScoped<GetAvailablePrizes.Handler>();
+builder.Services.AddScoped<GetRaffleWinners.Handler>();
+builder.Services.AddScoped<PublishRaffle.Handler>();
+builder.Services.AddScoped<GetJoinedRaffles.Handler>();
 
 // Register shared services
 builder.Services.AddScoped<UserService>();
@@ -119,6 +123,9 @@ UpdateRaffle.MapEndpoint(app);
 CancelRaffle.MapEndpoint(app);
 DrawAward.MapEndpoint(app);
 GetAvailablePrizes.MapEndpoint(app);
+GetRaffleWinners.MapEndpoint(app);
+PublishRaffle.MapEndpoint(app);
+GetJoinedRaffles.MapEndpoint(app);
 
 app.MapHealthChecks("api/health").AllowAnonymous();
 
