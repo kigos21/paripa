@@ -1,7 +1,5 @@
 using System.Security.Claims;
 using FluentValidation;
-using Microsoft.AspNetCore.Antiforgery;
-using Microsoft.AspNetCore.Identity;
 using Paripa.Domain;
 using Paripa.Infra;
 using Paripa.Shared.Enums;
@@ -21,8 +19,6 @@ static class CreateRaffle
     string? About,
     string? Policies
   );
-
-  public sealed record Response();
 
   public sealed class Validator : AbstractValidator<Request>
   {
@@ -55,10 +51,18 @@ static class CreateRaffle
     }
   }
 
-  public sealed class Handler(AppDbContext dbContext, UserService userService)
+  public sealed class Handler(
+    AppDbContext dbContext,
+    UserService userService,
+    IValidator<Request> validator
+  )
   {
     public async Task<IResult> HandleAsync(Request request, string authUserId, CancellationToken ct)
     {
+      var validationResult = await validator.ValidateAsync(request, ct);
+      if (!validationResult.IsValid)
+        return Results.ValidationProblem(validationResult.ToDictionary());
+
       var user = await userService.GetOrCreateAsync(authUserId, ct);
 
       var raffle = new Raffle
@@ -95,24 +99,12 @@ static class CreateRaffle
   {
     app.MapPost(
       "/api/raffles",
-      async (
-        Request request,
-        ClaimsPrincipal user,
-        IValidator<Request> validator,
-        Handler handler,
-        CancellationToken ct
-      ) =>
+      async (Request request, ClaimsPrincipal user, Handler handler, CancellationToken ct) =>
       {
         var authUserId = user.FindFirstValue(ClaimTypes.NameIdentifier);
         if (authUserId is null)
         {
           return Results.Unauthorized();
-        }
-
-        var validationResult = await validator.ValidateAsync(request, ct);
-        if (!validationResult.IsValid)
-        {
-          return Results.ValidationProblem(validationResult.ToDictionary());
         }
 
         return await handler.HandleAsync(request, authUserId, ct);

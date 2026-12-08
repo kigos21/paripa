@@ -1,9 +1,5 @@
 using System.Security.Claims;
-using FluentValidation;
-using Microsoft.AspNetCore.Antiforgery;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Paripa.Domain;
 using Paripa.Infra;
 using Paripa.Shared.Enums;
 using Paripa.Shared.Services;
@@ -12,14 +8,18 @@ namespace Paripa.Features.Raffles;
 
 static class CloseRaffle
 {
-  public sealed class Handler(AppDbContext dbContext)
+  public sealed class Handler(AppDbContext dbContext, UserService userService)
   {
-    public async Task<IResult> HandleAsync(
-      // Request request,
-      Raffle raffle,
-      CancellationToken ct
-    )
+    public async Task<IResult> HandleAsync(int raffleId, string authUserId, CancellationToken ct)
     {
+      var raffle = await dbContext.Raffles.SingleOrDefaultAsync(item => item.Id == raffleId, ct);
+      if (raffle is null)
+        return Results.NotFound();
+
+      var user = await userService.GetOrCreateAsync(authUserId, ct);
+      if (user.Id != raffle.UserId)
+        return Results.Unauthorized();
+
       raffle.State = RaffleState.Closed;
       raffle.ClosedAt = DateTime.UtcNow;
 
@@ -33,14 +33,7 @@ static class CloseRaffle
   {
     app.MapPatch(
       "/api/raffles/{id:int}/close",
-      async (
-        int id,
-        ClaimsPrincipal user,
-        UserService userService,
-        AppDbContext dbContext,
-        Handler handler,
-        CancellationToken ct
-      ) =>
+      async (int id, ClaimsPrincipal user, Handler handler, CancellationToken ct) =>
       {
         var authUserId = user.FindFirstValue(ClaimTypes.NameIdentifier);
         if (authUserId is null)
@@ -48,16 +41,7 @@ static class CloseRaffle
           return Results.Unauthorized();
         }
 
-        var raffle = await dbContext.Raffles.SingleOrDefaultAsync(r => r.Id == id, ct);
-        if (raffle == null)
-          return Results.NotFound();
-
-        var userRecord = await userService.GetOrCreateAsync(authUserId, ct);
-
-        if (userRecord.Id != raffle.UserId)
-          return Results.Unauthorized();
-
-        return await handler.HandleAsync(raffle, ct);
+        return await handler.HandleAsync(id, authUserId, ct);
       }
     );
   }

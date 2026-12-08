@@ -1,30 +1,15 @@
 using System.Security.Claims;
-using FluentValidation;
 using Microsoft.EntityFrameworkCore;
-using Paripa.Domain;
 using Paripa.Infra;
-using Paripa.Shared.Enums;
 using Paripa.Shared.Services;
 
 namespace Paripa.Features.Raffles;
 
 static class GetCreatedRaffles
 {
-  public sealed record Request();
-
-  public sealed record Response();
-
-  public sealed class Validator : AbstractValidator<Request>
-  {
-    public Validator() { }
-  }
-
   public sealed class Handler(AppDbContext dbContext, UserService userService)
   {
-    public async Task<IResult> HandleAsync( /*Request request,*/
-      string authUserId,
-      CancellationToken ct
-    )
+    public async Task<IResult> HandleAsync(string authUserId, CancellationToken ct)
     {
       var user = await userService.GetOrCreateAsync(authUserId, ct);
 
@@ -43,13 +28,7 @@ static class GetCreatedRaffles
   {
     app.MapGet(
       "/api/raffles",
-      async (
-        // Request request,
-        ClaimsPrincipal user,
-        // IValidator<Request> validator,
-        Handler handler,
-        CancellationToken ct
-      ) =>
+      async (ClaimsPrincipal user, Handler handler, CancellationToken ct) =>
       {
         var authUserId = user.FindFirstValue(ClaimTypes.NameIdentifier);
         if (authUserId is null)
@@ -57,16 +36,7 @@ static class GetCreatedRaffles
           return Results.Unauthorized();
         }
 
-        // var validationResult = await validator.ValidateAsync(request, ct);
-        // if (!validationResult.IsValid)
-        // {
-        //   return Results.ValidationProblem(validationResult.ToDictionary());
-        // }
-
-        return await handler.HandleAsync( /*request,*/
-          authUserId,
-          ct
-        );
+        return await handler.HandleAsync(authUserId, ct);
       }
     );
   }

@@ -1,9 +1,6 @@
-using System.Security.Claims;
 using System.Net.Mail;
+using System.Security.Claims;
 using FluentValidation;
-using Microsoft.AspNetCore.Antiforgery;
-using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Paripa.Domain;
@@ -18,8 +15,6 @@ static class JoinRaffle
 {
   public sealed record Request(int? SlotNumber);
 
-  public sealed record Response();
-
   public sealed class Validator : AbstractValidator<Request>
   {
     public Validator()
@@ -28,23 +23,39 @@ static class JoinRaffle
     }
   }
 
-  public sealed class Handler(AppDbContext dbContext, UserService userService)
+  public sealed class Handler(
+    AppDbContext dbContext,
+    UserService userService,
+    IValidator<Request> validator
+  )
   {
     public async Task<IResult> HandleAsync(
       Request request,
       string authUserId,
       string email,
-      Raffle raffle,
+      int raffleId,
       CancellationToken ct
     )
     {
-      if (email.Length > 320 || !MailAddress.TryCreate(email, out var address)
-          || address.Address != email)
+      if (!await dbContext.Raffles.AnyAsync(raffle => raffle.Id == raffleId, ct))
+        return Results.NotFound();
+
+      var validationResult = await validator.ValidateAsync(request, ct);
+      if (!validationResult.IsValid)
+        return Results.ValidationProblem(validationResult.ToDictionary());
+
+      if (
+        email.Length > 320
+        || !MailAddress.TryCreate(email, out var address)
+        || address.Address != email
+      )
       {
-        return Results.ValidationProblem(new Dictionary<string, string[]>
-        {
-          ["email"] = ["An email address is required to join this raffle."],
-        });
+        return Results.ValidationProblem(
+          new Dictionary<string, string[]>
+          {
+            ["email"] = ["An email address is required to join this raffle."],
+          }
+        );
       }
 
       await using var transaction = await dbContext.Database.BeginTransactionAsync(ct);
@@ -59,8 +70,10 @@ static class JoinRaffle
           .SingleAsync(ct);
 
         // Recheck current state and snapshot the raffle name under the same lock as drawing.
-        var currentRaffle = await dbContext.Raffles
-          .FromSqlInterpolated($"SELECT * FROM paripa.raffles WHERE id = {raffle.Id} FOR UPDATE")
+        var currentRaffle = await dbContext
+          .Raffles.FromSqlInterpolated(
+            $"SELECT * FROM paripa.raffles WHERE id = {raffleId} FOR UPDATE"
+          )
           .AsNoTracking()
           .SingleOrDefaultAsync(ct);
 
@@ -70,18 +83,27 @@ static class JoinRaffle
         if (currentRaffle.State != RaffleState.Open)
           return Results.Conflict("This raffle is not open for entries.");
 
-        if (currentRaffle.SlotsCount is int limit
-            && (request.SlotNumber is not int slotNumber || slotNumber < 1 || slotNumber > limit))
+        if (
+          currentRaffle.SlotsCount is int limit
+          && (request.SlotNumber is not int slotNumber || slotNumber < 1 || slotNumber > limit)
+        )
         {
-          return Results.ValidationProblem(new Dictionary<string, string[]>
-          {
-            [nameof(Request.SlotNumber)] =
-              [$"Slot number is required and must be between 1 and {limit}."],
-          });
+          return Results.ValidationProblem(
+            new Dictionary<string, string[]>
+            {
+              [nameof(Request.SlotNumber)] =
+              [
+                $"Slot number is required and must be between 1 and {limit}.",
+              ],
+            }
+          );
         }
 
         var alreadyJoined = await dbContext.Slots.AnyAsync(
-          s => s.RaffleId == currentRaffle.Id && s.Participant != null && s.Participant.UserId == user.Id,
+          s =>
+            s.RaffleId == currentRaffle.Id
+            && s.Participant != null
+            && s.Participant.UserId == user.Id,
           ct
         );
 
@@ -109,22 +131,31 @@ static class JoinRaffle
         await dbContext.Slots.AddAsync(newSlot, ct);
 
         // The entry and notification are committed together. No email is sent in this request.
-        dbContext.EmailOutboxMessages.Add(new EmailOutboxMessage
-        {
-          Participant = newParticipant,
-          Recipient = email,
-          Subject = "Your raffle entry is confirmed",
-          Body = $"You have successfully joined {currentRaffle.Name}.\n"
-            + $"Ticket: {ticketSerial}\n"
-            + (request.SlotNumber is int number ? $"Slot: {number}\n" : ""),
-        });
+        dbContext.EmailOutboxMessages.Add(
+          new EmailOutboxMessage
+          {
+            Participant = newParticipant,
+            Recipient = email,
+            Subject = "Your raffle entry is confirmed",
+            Body =
+              $"You have successfully joined {currentRaffle.Name}.\n"
+              + $"Ticket: {ticketSerial}\n"
+              + (request.SlotNumber is int number ? $"Slot: {number}\n" : ""),
+          }
+        );
 
         await dbContext.SaveChangesAsync(ct);
 
         await transaction.CommitAsync(ct);
       }
-      catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-        { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_slots_raffle_id_slot_number" })
+      catch (DbUpdateException exception)
+        when (exception.InnerException
+            is PostgresException
+            {
+              SqlState: PostgresErrorCodes.UniqueViolation,
+              ConstraintName: "ix_slots_raffle_id_slot_number"
+            }
+        )
       {
         await transaction.RollbackAsync(ct);
         return Results.Conflict("This slot is already occupied.");
@@ -146,9 +177,7 @@ static class JoinRaffle
       async (
         int id,
         Request request,
-        AppDbContext dbContext,
         ClaimsPrincipal user,
-        IValidator<Request> validator,
         Handler handler,
         CancellationToken ct
       ) =>
@@ -159,21 +188,9 @@ static class JoinRaffle
           return Results.Unauthorized();
         }
 
-        var raffle = await dbContext.Raffles.SingleOrDefaultAsync(r => r.Id == id, ct);
-        if (raffle == null)
-        {
-          return Results.NotFound();
-        }
-
-        var validationResult = await validator.ValidateAsync(request, ct);
-        if (!validationResult.IsValid)
-        {
-          return Results.ValidationProblem(validationResult.ToDictionary());
-        }
-
         // Read the recipient from the validated token, never from the request body.
         var email = user.FindFirstValue(ClaimTypes.Email) ?? user.FindFirstValue("email") ?? "";
-        return await handler.HandleAsync(request, authUserId, email, raffle, ct);
+        return await handler.HandleAsync(request, authUserId, email, id, ct);
       }
     );
   }

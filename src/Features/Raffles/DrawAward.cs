@@ -1,7 +1,4 @@
 using System.Security.Claims;
-using FluentValidation;
-using Microsoft.AspNetCore.Antiforgery;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Paripa.Domain;
@@ -13,24 +10,27 @@ namespace Paripa.Features.Raffles;
 
 static class DrawAward
 {
-  public sealed record Request();
-
-  public sealed record Response();
-
-  public sealed class Validator : AbstractValidator<Request>
-  {
-    public Validator() { }
-  }
-
   public sealed class Handler(AppDbContext dbContext, UserService userService)
   {
     public async Task<IResult> HandleAsync(
+      int raffleId,
+      int prizeId,
       string authUserId,
-      Raffle raffle,
-      Prize prize,
       CancellationToken ct
     )
     {
+      // Preserve the route's not-found ordering, then recheck under the raffle lock below.
+      var prize = await dbContext.Prizes.SingleOrDefaultAsync(
+        item => item.Id == prizeId && item.RaffleId == raffleId,
+        ct
+      );
+      if (prize is null)
+        return Results.NotFound("Prize not found");
+
+      var raffle = await dbContext.Raffles.SingleOrDefaultAsync(item => item.Id == raffleId, ct);
+      if (raffle is null)
+        return Results.NotFound("Raffle not found");
+
       var user = await userService.GetOrCreateAsync(authUserId, ct);
 
       await using var transaction = await dbContext.Database.BeginTransactionAsync(ct);
@@ -115,10 +115,7 @@ static class DrawAward
       async (
         int raffleId,
         int prizeId,
-        // Request request,
         ClaimsPrincipal user,
-        // IValidator<Request> validator,
-        AppDbContext dbContext,
         Handler handler,
         CancellationToken ct
       ) =>
@@ -129,24 +126,7 @@ static class DrawAward
           return Results.Unauthorized();
         }
 
-        var prize = await dbContext.Prizes.SingleOrDefaultAsync(
-          p => p.Id == prizeId && p.RaffleId == raffleId,
-          ct
-        );
-        if (prize is null)
-          return Results.NotFound("Prize not found");
-
-        var raffle = await dbContext.Raffles.SingleOrDefaultAsync(r => r.Id == raffleId, ct);
-        if (raffle is null)
-          return Results.NotFound("Raffle not found");
-
-        // var validationResult = await validator.ValidateAsync(request, ct);
-        // if (!validationResult.IsValid)
-        // {
-        //   return Results.ValidationProblem(validationResult.ToDictionary());
-        // }
-
-        return await handler.HandleAsync(authUserId, raffle, prize, ct);
+        return await handler.HandleAsync(raffleId, prizeId, authUserId, ct);
       }
     );
   }

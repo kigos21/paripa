@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Paripa.Infra;
 using Paripa.Shared.Services;
@@ -8,22 +7,9 @@ namespace Paripa.Features.Winners;
 
 static class GetRaffleWinners
 {
-  public sealed record Request();
-
-  public sealed record Response();
-
-  public sealed class Validator : AbstractValidator<Request>
-  {
-    public Validator() { }
-  }
-
   public sealed class Handler(AppDbContext dbContext, UserService userService)
   {
-    public async Task<IResult> HandleAsync( /*Request request,*/
-      int raffleId,
-      string authUserId,
-      CancellationToken ct
-    )
+    public async Task<IResult> HandleAsync(int raffleId, string authUserId, CancellationToken ct)
     {
       var user = await userService.GetOrCreateAsync(authUserId, ct);
       var raffle = await dbContext.Raffles.SingleAsync(r => raffleId == r.Id, ct);
@@ -54,11 +40,7 @@ static class GetRaffleWinners
           return Results.Unauthorized();
         }
 
-        return await handler.HandleAsync( /*request,*/
-          id,
-          authUserId,
-          ct
-        );
+        return await handler.HandleAsync(id, authUserId, ct);
       }
     );
   }

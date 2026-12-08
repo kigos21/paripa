@@ -1,24 +1,12 @@
 using System.Security.Claims;
-using FluentValidation;
 using Microsoft.EntityFrameworkCore;
-using Paripa.Domain;
 using Paripa.Infra;
-using Paripa.Shared.Enums;
 using Paripa.Shared.Services;
 
 namespace Paripa.Features.Prizes;
 
 static class GetAvailablePrizes
 {
-  public sealed record Request();
-
-  public sealed record Response();
-
-  public sealed class Validator : AbstractValidator<Request>
-  {
-    public Validator() { }
-  }
-
   public sealed class Handler(AppDbContext dbContext, UserService userService)
   {
     public async Task<IResult> HandleAsync(int raffleId, string authUserId, CancellationToken ct)
@@ -58,14 +46,7 @@ static class GetAvailablePrizes
   {
     app.MapGet(
       "/api/raffles/{id:int}/prizes",
-      async (
-        int id,
-        // Request request,
-        ClaimsPrincipal user,
-        // IValidator<Request> validator,
-        Handler handler,
-        CancellationToken ct
-      ) =>
+      async (int id, ClaimsPrincipal user, Handler handler, CancellationToken ct) =>
       {
         var authUserId = user.FindFirstValue(ClaimTypes.NameIdentifier);
         if (authUserId is null)
@@ -73,17 +54,7 @@ static class GetAvailablePrizes
           return Results.Unauthorized();
         }
 
-        // var validationResult = await validator.ValidateAsync(request, ct);
-        // if (!validationResult.IsValid)
-        // {
-        //   return Results.ValidationProblem(validationResult.ToDictionary());
-        // }
-
-        return await handler.HandleAsync( /*request,*/
-          id,
-          authUserId,
-          ct
-        );
+        return await handler.HandleAsync(id, authUserId, ct);
       }
     );
   }

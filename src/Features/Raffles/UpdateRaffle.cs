@@ -1,7 +1,5 @@
 using System.Security.Claims;
 using FluentValidation;
-using Microsoft.AspNetCore.Antiforgery;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Paripa.Domain;
 using Paripa.Infra;
@@ -22,8 +20,6 @@ static class UpdateRaffle
     string? About,
     string? Policies
   );
-
-  public sealed record Response();
 
   public sealed class Validator : AbstractValidator<Request>
   {
@@ -56,15 +52,27 @@ static class UpdateRaffle
     }
   }
 
-  public sealed class Handler(AppDbContext dbContext, UserService userService)
+  public sealed class Handler(
+    AppDbContext dbContext,
+    UserService userService,
+    IValidator<Request> validator
+  )
   {
     public async Task<IResult> HandleAsync(
       Request request,
       string authUserId,
-      Raffle raffle,
+      int raffleId,
       CancellationToken ct
     )
     {
+      var raffle = await dbContext.Raffles.SingleOrDefaultAsync(item => item.Id == raffleId, ct);
+      if (raffle is null)
+        return Results.NotFound();
+
+      var validationResult = await validator.ValidateAsync(request, ct);
+      if (!validationResult.IsValid)
+        return Results.ValidationProblem(validationResult.ToDictionary());
+
       var user = await userService.GetOrCreateAsync(authUserId, ct);
 
       if (user.Id != raffle.UserId)
@@ -108,8 +116,6 @@ static class UpdateRaffle
         int id,
         Request request,
         ClaimsPrincipal user,
-        IValidator<Request> validator,
-        AppDbContext dbContext,
         Handler handler,
         CancellationToken ct
       ) =>
@@ -120,17 +126,7 @@ static class UpdateRaffle
           return Results.Unauthorized();
         }
 
-        var raffle = await dbContext.Raffles.SingleOrDefaultAsync(r => r.Id == id, ct);
-        if (raffle == null)
-          return Results.NotFound();
-
-        var validationResult = await validator.ValidateAsync(request, ct);
-        if (!validationResult.IsValid)
-        {
-          return Results.ValidationProblem(validationResult.ToDictionary());
-        }
-
-        return await handler.HandleAsync(request, authUserId, raffle, ct);
+        return await handler.HandleAsync(request, authUserId, id, ct);
       }
     );
   }
