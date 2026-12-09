@@ -20,7 +20,7 @@ static class PublishRaffle
 
       if (raffle is null)
       {
-        return TypedResults.NotFound();
+        return Results.NotFound();
       }
 
       var isOwner = await dbContext.Users.AnyAsync(
@@ -30,18 +30,18 @@ static class PublishRaffle
 
       if (!isOwner)
       {
-        return TypedResults.Forbid();
+        return Results.Forbid();
       }
 
       // Repeating publish does not change PublishedAt.
       if (raffle.State == RaffleState.Open)
       {
-        return TypedResults.NoContent();
+        return Results.NoContent();
       }
 
       if (raffle.State != RaffleState.Draft)
       {
-        return TypedResults.Problem(
+        return Results.Problem(
           statusCode: StatusCodes.Status409Conflict,
           detail: "Only draft raffles can be published."
         );
@@ -51,7 +51,7 @@ static class PublishRaffle
 
       if (!hasPrizes)
       {
-        return TypedResults.Problem(
+        return Results.Problem(
           statusCode: StatusCodes.Status409Conflict,
           detail: "Add at least one prize before publishing."
         );
@@ -59,7 +59,7 @@ static class PublishRaffle
 
       if (raffle.DrawDate is DateTime date && date <= DateTime.UtcNow)
       {
-        return TypedResults.Problem(
+        return Results.Problem(
           statusCode: StatusCodes.Status409Conflict,
           detail: "The draw date must be in the future."
         );
@@ -77,7 +77,7 @@ static class PublishRaffle
 
       await transaction.CommitAsync(ct);
 
-      return TypedResults.NoContent();
+      return Results.NoContent();
     }
   }
 
@@ -91,7 +91,7 @@ static class PublishRaffle
 
           if (string.IsNullOrWhiteSpace(authUserId))
           {
-            return TypedResults.Unauthorized();
+            return Results.Unauthorized();
           }
 
           return await handler.HandleAsync(id, authUserId, ct);

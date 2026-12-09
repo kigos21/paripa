@@ -20,6 +20,15 @@ static class CancelRaffle
       if (user.Id != raffle.UserId)
         return Results.Unauthorized();
 
+      if (raffle.State == RaffleState.Closed)
+        return Results.BadRequest("Cannot cancel a closed raffle");
+
+      if (raffle.State == RaffleState.Done)
+        return Results.BadRequest("Cannot cancel an already done raffle");
+
+      if (raffle.State == RaffleState.Cancelled)
+        return Results.NoContent();
+
       raffle.State = RaffleState.Cancelled;
       raffle.CancelledAt = DateTime.UtcNow;
 

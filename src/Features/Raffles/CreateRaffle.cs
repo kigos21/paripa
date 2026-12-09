@@ -91,7 +91,7 @@ static class CreateRaffle
       await dbContext.Raffles.AddAsync(raffle, ct);
       await dbContext.SaveChangesAsync(ct);
 
-      return Results.Created($"api/raffles/{raffle.Id}", raffle);
+      return Results.Created();
     }
   }
 

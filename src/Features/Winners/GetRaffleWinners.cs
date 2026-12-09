@@ -12,7 +12,11 @@ static class GetRaffleWinners
     public async Task<IResult> HandleAsync(int raffleId, string authUserId, CancellationToken ct)
     {
       var user = await userService.GetOrCreateAsync(authUserId, ct);
-      var raffle = await dbContext.Raffles.SingleAsync(r => raffleId == r.Id, ct);
+      var raffle = await dbContext.Raffles.SingleOrDefaultAsync(r => raffleId == r.Id, ct);
+
+      if (raffle == null)
+        return Results.NotFound();
+
       if (user.Id != raffle.UserId)
         return Results.Forbid();
 

@@ -20,6 +20,9 @@ static class CloseRaffle
       if (user.Id != raffle.UserId)
         return Results.Unauthorized();
 
+      if (raffle.State != RaffleState.Open)
+        return Results.BadRequest("Only open raffles can be closed");
+
       raffle.State = RaffleState.Closed;
       raffle.ClosedAt = DateTime.UtcNow;
 

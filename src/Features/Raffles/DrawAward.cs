@@ -102,6 +102,25 @@ static class DrawAward
       dbContext.Winners.Add(winner);
 
       await dbContext.SaveChangesAsync(ct);
+
+      // The raffle row lock serializes draws, so this count includes this winner
+      // and cannot race another draw for the same raffle.
+      var expectedWinnerCount = await dbContext
+        .Prizes.Where(p => p.RaffleId == currentRaffle.Id)
+        .SumAsync(p => (long)p.Quantity, ct);
+
+      var actualWinnerCount = await dbContext.Winners.LongCountAsync(
+        w => w.Prize.RaffleId == currentRaffle.Id,
+        ct
+      );
+
+      if (actualWinnerCount >= expectedWinnerCount)
+      {
+        raffle.State = RaffleState.Done;
+        raffle.DoneAt = DateTime.UtcNow;
+        await dbContext.SaveChangesAsync(ct);
+      }
+
       await transaction.CommitAsync(ct);
 
       return Results.Ok(new { winner });
